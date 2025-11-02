@@ -1,0 +1,35 @@
+{
+  "name": "wati-rag-poc",
+  "version": "1.0.0",
+  "description": "Proof of Concept for WATI RAG WhatsApp Automation",
+  "main": "index.js",
+  "scripts": {
+    "test": "node tests/simulate_whatsapp.js",
+    "test:rag": "node tests/test_rag.js",
+    "test:ai": "node scripts/test_ai_provider.js",
+    "seed": "node scripts/seed_knowledge_base.js",
+    "setup": "npm install && npm run seed"
+  },
+  "keywords": [
+    "wati",
+    "whatsapp",
+    "rag",
+    "supabase",
+    "n8n",
+    "openai"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.39.0",
+    "dotenv": "^16.3.1",
+    "openai": "^4.20.1"
+  },
+  "comments": {
+    "openai": "Used for both OpenAI and DeepSeek (API compatible)"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0"
+  }
+}
+

@@ -1,0 +1,328 @@
+{
+  "name": "RAG Message Processor",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "node-1",
+      "name": "When clicking 'Test workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM claim_queue_item()",
+        "options": {}
+      },
+      "id": "node-2",
+      "name": "Claim Queue Item",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [450, 300],
+      "credentials": {
+        "postgres": {
+          "id": "1",
+          "name": "Supabase PostgreSQL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $json.queue_id }}",
+              "operation": "isNotEmpty"
+            }
+          ]
+        }
+      },
+      "id": "node-3",
+      "name": "Has Queue Item?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT m.content, m.id, c.parent_phone, c.parent_name\nFROM messages m\nJOIN conversations c ON c.id = m.conversation_id\nWHERE m.id = '{{ $json.message_id }}'",
+        "options": {}
+      },
+      "id": "node-4",
+      "name": "Get Message",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [850, 200],
+      "credentials": {
+        "postgres": {
+          "id": "1",
+          "name": "Supabase PostgreSQL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "text-embedding-ada-002",
+        "text": "={{ $json.content }}"
+      },
+      "id": "node-5",
+      "name": "Generate Embedding",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [1050, 200],
+      "credentials": {
+        "openAiApi": {
+          "id": "2",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM search_knowledge_base(\n  '{{ $node[\"Claim Queue Item\"].json.tenant_id }}'::uuid,\n  '{{ $json.embedding }}'::vector,\n  3,\n  0.7\n)",
+        "options": {}
+      },
+      "id": "node-6",
+      "name": "Vector Search",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [1250, 200],
+      "credentials": {
+        "postgres": {
+          "id": "1",
+          "name": "Supabase PostgreSQL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const message = $node[\"Get Message\"].json;\nconst documents = $input.all();\n\nconst context = documents\n  .map(doc => `[${doc.json.doc_type.toUpperCase()}] ${doc.json.title}\\n${doc.json.content}`)\n  .join('\\n\\n---\\n\\n');\n\nconst systemPrompt = `You are a helpful swimming school assistant. Use the following knowledge base to answer the parent's question. Be friendly, concise, and encouraging. Always end with a call-to-action if appropriate.\\n\\nKnowledge Base:\\n${context}`;\n\nconst userMessage = message.content;\n\nreturn {\n  json: {\n    system_prompt: systemPrompt,\n    user_message: userMessage,\n    parent_name: message.parent_name,\n    retrieved_docs: documents.map(d => d.json.doc_id),\n    message_id: message.id\n  }\n};"
+      },
+      "id": "node-7",
+      "name": "Assemble Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1450, 200]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "={{ $json.system_prompt }}"
+            },
+            {
+              "role": "user",
+              "content": "={{ $json.user_message }}"
+            }
+          ]
+        },
+        "options": {
+          "temperature": 0.7,
+          "maxTokens": 500
+        }
+      },
+      "id": "node-8",
+      "name": "Generate Response (GPT-4)",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [1650, 200],
+      "credentials": {
+        "openAiApi": {
+          "id": "2",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $json.choices[0].message.content;\nconst confidence = Math.min(\n  $json.choices[0].finish_reason === 'stop' ? 1.0 : 0.5,\n  response.length > 50 ? 1.0 : 0.7\n);\n\nconst hasHallucination = (\n  response.includes('I don\\'t know') ||\n  response.includes('I\\'m not sure') ||\n  response.includes('cannot find')\n);\n\nreturn {\n  json: {\n    response: response,\n    confidence: hasHallucination ? confidence * 0.5 : confidence,\n    pass_quality_check: !hasHallucination && confidence >= 0.8,\n    retrieved_docs: $node[\"Assemble Context\"].json.retrieved_docs,\n    message_id: $node[\"Assemble Context\"].json.message_id\n  }\n};"
+      },
+      "id": "node-9",
+      "name": "Quality Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1850, 200]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.pass_quality_check }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "node-10",
+      "name": "Pass Quality?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [2050, 200]
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "table": "messages",
+        "columns": "tenant_id,conversation_id,direction,content,is_ai_generated,ai_confidence,metadata",
+        "values": "={{ $node[\"Claim Queue Item\"].json.tenant_id }},={{ $node[\"Claim Queue Item\"].json.conversation_id }},outbound,={{ $json.response }},true,={{ $json.confidence }},{{ {\"retrieved_docs\": $json.retrieved_docs} }}"
+      },
+      "id": "node-11",
+      "name": "Store AI Message",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [2250, 100],
+      "credentials": {
+        "postgres": {
+          "id": "1",
+          "name": "Supabase PostgreSQL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://live-server-12345.wati.io/api/v1/sendSessionMessage/{{ $node[\"Get Message\"].json.parent_phone }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "messageText",
+              "value": "={{ $node[\"Quality Check\"].json.response }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-12",
+      "name": "Send via WATI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [2450, 100],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "3",
+          "name": "WATI API Key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "table": "ai_feedback",
+        "columns": "tenant_id,conversation_id,message_id,user_message,ai_response,retrieved_docs,ai_confidence",
+        "values": "={{ $node[\"Claim Queue Item\"].json.tenant_id }},={{ $node[\"Claim Queue Item\"].json.conversation_id }},={{ $node[\"Store AI Message\"].json.id }},={{ $node[\"Get Message\"].json.content }},={{ $node[\"Quality Check\"].json.response }},{{ $node[\"Quality Check\"].json.retrieved_docs }},={{ $node[\"Quality Check\"].json.confidence }}"
+      },
+      "id": "node-13",
+      "name": "Store Feedback",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [2650, 100],
+      "credentials": {
+        "postgres": {
+          "id": "1",
+          "name": "Supabase PostgreSQL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT complete_queue_item('{{ $node[\"Claim Queue Item\"].json.queue_id }}'::uuid, true)",
+        "options": {}
+      },
+      "id": "node-14",
+      "name": "Mark Complete",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [2850, 100],
+      "credentials": {
+        "postgres": {
+          "id": "1",
+          "name": "Supabase PostgreSQL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT complete_queue_item('{{ $node[\"Claim Queue Item\"].json.queue_id }}'::uuid, false, 'Failed quality check - requires human review')",
+        "options": {}
+      },
+      "id": "node-15",
+      "name": "Mark Failed",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [2250, 300],
+      "credentials": {
+        "postgres": {
+          "id": "1",
+          "name": "Supabase PostgreSQL"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When clicking 'Test workflow'": {
+      "main": [[{ "node": "Claim Queue Item", "type": "main", "index": 0 }]]
+    },
+    "Claim Queue Item": {
+      "main": [[{ "node": "Has Queue Item?", "type": "main", "index": 0 }]]
+    },
+    "Has Queue Item?": {
+      "main": [
+        [{ "node": "Get Message", "type": "main", "index": 0 }],
+        []
+      ]
+    },
+    "Get Message": {
+      "main": [[{ "node": "Generate Embedding", "type": "main", "index": 0 }]]
+    },
+    "Generate Embedding": {
+      "main": [[{ "node": "Vector Search", "type": "main", "index": 0 }]]
+    },
+    "Vector Search": {
+      "main": [[{ "node": "Assemble Context", "type": "main", "index": 0 }]]
+    },
+    "Assemble Context": {
+      "main": [[{ "node": "Generate Response (GPT-4)", "type": "main", "index": 0 }]]
+    },
+    "Generate Response (GPT-4)": {
+      "main": [[{ "node": "Quality Check", "type": "main", "index": 0 }]]
+    },
+    "Quality Check": {
+      "main": [[{ "node": "Pass Quality?", "type": "main", "index": 0 }]]
+    },
+    "Pass Quality?": {
+      "main": [
+        [{ "node": "Store AI Message", "type": "main", "index": 0 }],
+        [{ "node": "Mark Failed", "type": "main", "index": 0 }]
+      ]
+    },
+    "Store AI Message": {
+      "main": [[{ "node": "Send via WATI", "type": "main", "index": 0 }]]
+    },
+    "Send via WATI": {
+      "main": [[{ "node": "Store Feedback", "type": "main", "index": 0 }]]
+    },
+    "Store Feedback": {
+      "main": [[{ "node": "Mark Complete", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2024-01-01T00:00:00.000Z",
+  "versionId": "1"
+}
+

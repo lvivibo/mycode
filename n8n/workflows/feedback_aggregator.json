@@ -1,0 +1,229 @@
+{
+  "name": "Feedback Aggregator & Fine-tuning",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "id": "node-1",
+      "name": "Every 6 Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM get_training_data(\n  '11111111-1111-1111-1111-111111111111'::uuid,\n  0.5,\n  1000\n)",
+        "options": {}
+      },
+      "id": "node-2",
+      "name": "Get Training Data",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [450, 300],
+      "credentials": {
+        "postgres": {
+          "id": "1",
+          "name": "Supabase PostgreSQL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $json.length }}",
+              "operation": "largerEqual",
+              "value2": 50
+            }
+          ]
+        }
+      },
+      "id": "node-3",
+      "name": "Enough Data?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const trainingData = $input.all();\n\nconst jsonlLines = trainingData.map(item => {\n  const data = item.json;\n  \n  return JSON.stringify({\n    messages: [\n      {\n        role: \"system\",\n        content: \"You are a helpful swimming school assistant. Use the provided context to answer questions accurately and encourage bookings.\"\n      },\n      {\n        role: \"user\",\n        content: `Context:\\n${data.retrieved_context}\\n\\nQuestion: ${data.user_message}`\n      },\n      {\n        role: \"assistant\",\n        content: data.ai_response\n      }\n    ],\n    weight: data.weight\n  });\n}).join('\\n');\n\nreturn {\n  json: {\n    jsonl_content: jsonlLines,\n    total_examples: trainingData.length\n  }\n};"
+      },
+      "id": "node-4",
+      "name": "Format as JSONL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [850, 200]
+    },
+    {
+      "parameters": {
+        "url": "https://api.openai.com/v1/files",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "purpose",
+              "value": "fine-tune"
+            },
+            {
+              "name": "file",
+              "value": "={{ $json.jsonl_content }}",
+              "parameterType": "formBinaryData"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-5",
+      "name": "Upload Training File",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [1050, 200],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "2",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://api.openai.com/v1/fine_tuning/jobs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "training_file",
+              "value": "={{ $json.id }}"
+            },
+            {
+              "name": "model",
+              "value": "gpt-3.5-turbo"
+            },
+            {
+              "name": "suffix",
+              "value": "swim-school-rag"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-6",
+      "name": "Create Fine-tuning Job",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [1250, 200],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "2",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "table": "system_metrics",
+        "columns": "metric_type,metric_name,metric_value,dimensions",
+        "values": "fine_tuning,job_created,1,{{ {\"job_id\": $json.id, \"training_examples\": $node[\"Format as JSONL\"].json.total_examples} }}"
+      },
+      "id": "node-7",
+      "name": "Log Metric",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [1450, 200],
+      "credentials": {
+        "postgres": {
+          "id": "1",
+          "name": "Supabase PostgreSQL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT mark_feedback_processed(\n  '11111111-1111-1111-1111-111111111111'::uuid,\n  ARRAY(SELECT id FROM ai_feedback WHERE processed_for_training = false AND conversion_occurred = true LIMIT 1000)\n)",
+        "options": {}
+      },
+      "id": "node-8",
+      "name": "Mark as Processed",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [1650, 200],
+      "credentials": {
+        "postgres": {
+          "id": "1",
+          "name": "Supabase PostgreSQL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "table": "system_metrics",
+        "columns": "metric_type,metric_name,metric_value,dimensions",
+        "values": "fine_tuning,insufficient_data,0,{{ {\"available_examples\": $node[\"Get Training Data\"].json.length} }}"
+      },
+      "id": "node-9",
+      "name": "Log Insufficient Data",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2,
+      "position": [850, 400],
+      "credentials": {
+        "postgres": {
+          "id": "1",
+          "name": "Supabase PostgreSQL"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every 6 Hours": {
+      "main": [[{ "node": "Get Training Data", "type": "main", "index": 0 }]]
+    },
+    "Get Training Data": {
+      "main": [[{ "node": "Enough Data?", "type": "main", "index": 0 }]]
+    },
+    "Enough Data?": {
+      "main": [
+        [{ "node": "Format as JSONL", "type": "main", "index": 0 }],
+        [{ "node": "Log Insufficient Data", "type": "main", "index": 0 }]
+      ]
+    },
+    "Format as JSONL": {
+      "main": [[{ "node": "Upload Training File", "type": "main", "index": 0 }]]
+    },
+    "Upload Training File": {
+      "main": [[{ "node": "Create Fine-tuning Job", "type": "main", "index": 0 }]]
+    },
+    "Create Fine-tuning Job": {
+      "main": [[{ "node": "Log Metric", "type": "main", "index": 0 }]]
+    },
+    "Log Metric": {
+      "main": [[{ "node": "Mark as Processed", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2024-01-01T00:00:00.000Z",
+  "versionId": "1"
+}
+

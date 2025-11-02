@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Architecture Diagrams - Mermaid Viewer</title>
+    <script type="module">
+        import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+        mermaid.initialize({ 
+            startOnLoad: true,
+            theme: 'default',
+            securityLevel: 'loose',
+            flowchart: {
+                useMaxWidth: true,
+                htmlLabels: true,
+                curve: 'basis'
+            }
+        });
+    </script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .diagram-section {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            transition: transform 0.3s ease;
+        }
+        
+        .diagram-section:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+        }
+        
+        .diagram-section h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 3px solid #667eea;
+            font-size: 1.8em;
+        }
+        
+        .mermaid {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            overflow-x: auto;
+        }
+        
+        .nav {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 30px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        
+        .nav h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+        
+        .nav ul {
+            list-style: none;
+        }
+        
+        .nav li {
+            margin: 8px 0;
+        }
+        
+        .nav a {
+            color: #764ba2;
+            text-decoration: none;
+            padding: 5px 10px;
+            border-radius: 5px;
+            transition: all 0.3s ease;
+            display: inline-block;
+        }
+        
+        .nav a:hover {
+            background: #667eea;
+            color: white;
+            transform: translateX(5px);
+        }
+        
+        .back-to-top {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: #667eea;
+            color: white;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            transition: all 0.3s ease;
+            text-decoration: none;
+            font-size: 24px;
+        }
+        
+        .back-to-top:hover {
+            background: #764ba2;
+            transform: translateY(-5px);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏗️ Architecture Diagrams</h1>
+        
+        <div class="nav">
+            <h3>📑 Quick Navigation</h3>
+            <ul>
+                <li><a href="#diagram1">1. System Architecture Overview</a></li>
+                <li><a href="#diagram2">2. Data Flow Diagram</a></li>
+                <li><a href="#diagram3">3. Feedback Loop & RAG Architecture</a></li>
+                <li><a href="#diagram4">4. Multi-Tenant Architecture</a></li>
+                <li><a href="#diagram5">5. DevOps & Deployment Pipeline</a></li>
+            </ul>
+        </div>
+
+        <div id="diagram1" class="diagram-section">
+            <h2>1. System Architecture Overview</h2>
+            <div class="mermaid">
+graph TB
+    subgraph "External Services"
+        WATI[WATI WhatsApp API]
+        OpenAI[OpenAI API]
+        Parents[Parents via WhatsApp]
+    end
+
+    subgraph "Edge Layer"
+        CDN[Vercel Edge CDN]
+        EdgeFn1[Edge Function: WATI Webhook]
+        EdgeFn2[Edge Function: RAG Processor]
+        EdgeFn3[Edge Function: Metrics Collector]
+    end
+
+    subgraph "Application Layer"
+        NextJS[Next.js 14 Dashboard]
+        N8N[n8n Automation]
+    end
+
+    subgraph "Supabase Backend"
+        Auth[Supabase Auth + RLS]
+        DB[(PostgreSQL + pgvector)]
+        Realtime[Realtime Subscriptions]
+        Storage[Storage Buckets]
+    end
+
+    subgraph "Data Layer"
+        Tenants[Tenants Table]
+        Conversations[Conversations Table]
+        Messages[Messages Table]
+        Knowledge[Knowledge Documents + Embeddings]
+        Queue[Message Queue]
+        Feedback[AI Feedback Table]
+        Metrics[System Metrics]
+    end
+
+    subgraph "Observability"
+        Grafana[Grafana Dashboard]
+        Logs[CloudWatch Logs]
+    end
+
+    Parents -->|Send Message| WATI
+    WATI -->|Webhook| EdgeFn1
+    EdgeFn1 -->|Store Message| DB
+    EdgeFn1 -->|Enqueue| Queue
+    
+    Queue -->|Trigger| N8N
+    N8N -->|Get Message| DB
+    N8N -->|Generate Embedding| OpenAI
+    N8N -->|Vector Search| Knowledge
+    N8N -->|Generate Response| OpenAI
+    N8N -->|Store AI Message| Messages
+    N8N -->|Send Reply| WATI
+    N8N -->|Store Feedback| Feedback
+    
+    WATI -->|Deliver| Parents
+    
+    NextJS -->|Auth| Auth
+    NextJS -->|Query Data| DB
+    NextJS -->|Subscribe| Realtime
+    Realtime -->|Push Updates| NextJS
+    
+    EdgeFn3 -->|Collect| Metrics
+    Metrics -->|Visualize| Grafana
+    
+    DB --> Tenants
+    DB --> Conversations
+    DB --> Messages
+    DB --> Knowledge
+    DB --> Queue
+    DB --> Feedback
+    DB --> Metrics
+    
+    CDN -->|Serve| NextJS
+    
+    style WATI fill:#25D366
+    style OpenAI fill:#10A37F
+    style DB fill:#3ECF8E
+    style NextJS fill:#000000
+    style N8N fill:#EA4B71
+            </div>
+        </div>
+
+        <div id="diagram2" class="diagram-section">
+            <h2>2. Data Flow Diagram</h2>
+            <div class="mermaid">
+sequenceDiagram
+    participant Parent
+    participant WATI
+    participant Webhook as Edge Function<br/>(WATI Webhook)
+    participant DB as Supabase DB
+    participant Queue as Message Queue
+    participant N8N as n8n Workflow
+    participant OpenAI
+    participant Dashboard as Next.js Dashboard
+    participant Admin
+
+    Parent->>WATI: Send WhatsApp Message
+    WATI->>Webhook: POST /wati-webhook
+    
+    Webhook->>Webhook: Verify Signature
+    Webhook->>DB: Check Idempotency (wati_message_id)
+    
+    alt Message Already Processed
+        Webhook-->>WATI: 200 OK (Skip)
+    else New Message
+        Webhook->>DB: Find/Create Conversation
+        Webhook->>DB: Insert Inbound Message
+        Webhook->>Queue: Enqueue for AI Processing
+        Webhook->>DB: Publish Realtime Event
+        Webhook-->>WATI: 200 OK
+        
+        DB->>Dashboard: Realtime Update (SSE)
+        Dashboard->>Admin: Show New Message
+        
+        Queue->>N8N: Trigger Workflow
+        
+        N8N->>DB: Get Message Content
+        N8N->>OpenAI: Generate Embedding
+        OpenAI-->>N8N: Return Embedding Vector
+        
+        N8N->>DB: Vector Search (pgvector)
+        DB-->>N8N: Top-K Relevant Documents
+        
+        N8N->>N8N: Assemble Context
+        N8N->>OpenAI: Generate Response (GPT-4)
+        OpenAI-->>N8N: AI Response
+        
+        N8N->>N8N: Quality Check
+        
+        N8N->>DB: Store AI Message
+        N8N->>DB: Store Feedback Data
+        
+        N8N->>WATI: Send Message
+        WATI->>Parent: Deliver WhatsApp Message
+        
+        N8N->>Queue: Update Status (Completed)
+        
+        DB->>Dashboard: Realtime Update
+        Dashboard->>Admin: Show AI Response
+    end
+    
+    Note over Parent,Admin: Conversion Tracking
+    
+    Parent->>WATI: "I want to book a trial"
+    WATI->>Webhook: Webhook Event
+    Webhook->>DB: Store Message
+    
+    Admin->>Dashboard: Mark as Converted
+    Dashboard->>DB: Insert Conversion Record
+    
+    DB->>DB: Trigger: Tag Session
+    DB->>DB: Calculate AI Attribution
+    DB->>DB: Store in ai_feedback
+    
+    Note over DB: Feedback Loop (Every 6 hours)
+    DB->>N8N: Aggregate Feedback Data
+    N8N->>OpenAI: Submit Fine-tuning Job
+            </div>
+        </div>
+
+        <div id="diagram3" class="diagram-section">
+            <h2>3. Feedback Loop & RAG Architecture</h2>
+            <div class="mermaid">
+graph TB
+    subgraph "Incoming Message Processing"
+        A[Parent Question] --> B[Generate Embedding]
+        B --> C[Vector Search in pgvector]
+    end
+
+    subgraph "Knowledge Base"
+        KB1[FAQ Documents]
+        KB2[SOP Documents]
+        KB3[Promotion Documents]
+        KB4[Policy Documents]
+
+        KB1 & KB2 & KB3 & KB4 --> KBEmbed[Document Embeddings]
+    end
+
+    C --> KBEmbed
+    KBEmbed --> D[Top-K Similar Documents]
+
+    subgraph "RAG Response Generation"
+        D --> E[Assemble Context]
+        E --> F[LLM Prompt GPT-4]
+        F --> G[Generate Response]
+        G --> H{Quality Check}
+        H -->|Pass| I[Send to Parent]
+        H -->|Fail| J[Fallback to Human]
+    end
+
+    subgraph "Feedback Collection"
+        I --> K[Track Conversation]
+        K --> L{Conversion?}
+        L -->|Yes| M[Positive Feedback]
+        L -->|No| N[Negative Feedback]
+
+        M --> O[Store: Message + Context + Conversion Value]
+        N --> P[Store: Message + Context + Dropout Reason]
+    end
+
+    subgraph "Loopback Learning"
+        O & P --> Q[Feedback Aggregator<br/>Runs Every 6 Hours]
+        Q --> R[Prepare Training Data]
+        R --> S[Weight by Conversion Value]
+        S --> T[Export to JSONL]
+        T --> U[OpenAI Fine-tuning API]
+        U --> V[Updated Model]
+    end
+
+    subgraph "RAG Performance Optimization"
+        O --> W[Track Document Usage]
+        W --> X[Calculate Performance Score]
+        X --> Y{Score < 0.3?}
+        Y -->|Yes| Z[Flag for Review]
+        Y -->|No| AA[Update Weights]
+
+        Z --> AB[Human Review]
+        AB --> AC[Update/Remove Document]
+        AC --> AD[Regenerate Embeddings]
+        AD --> KBEmbed
+
+        AA --> AE[Boost High-Performing Docs]
+        AE --> KBEmbed
+    end
+
+    V -.->|Deploy New Model| F
+
+    style A fill:#FFE5B4
+    style I fill:#90EE90
+    style M fill:#98FB98
+    style N fill:#FFB6C1
+    style V fill:#87CEEB
+    style KBEmbed fill:#DDA0DD
+            </div>
+        </div>
+
+        <div id="diagram4" class="diagram-section">
+            <h2>4. Multi-Tenant Architecture</h2>
+            <div class="mermaid">
+graph TB
+    subgraph "Tenant A - Swim School Branch 1"
+        TA_Users[Users/Admins]
+        TA_Conv[Conversations]
+        TA_KB[Knowledge Base]
+    end
+
+    subgraph "Tenant B - Swim School Branch 2"
+        TB_Users[Users/Admins]
+        TB_Conv[Conversations]
+        TB_KB[Knowledge Base]
+    end
+
+    subgraph "Tenant C - Swim School Branch 3"
+        TC_Users[Users/Admins]
+        TC_Conv[Conversations]
+        TC_KB[Knowledge Base]
+    end
+
+    subgraph "Shared Infrastructure"
+        Auth[Supabase Auth]
+        DB[(Single PostgreSQL Database)]
+        RLS[Row Level Security]
+    end
+
+    subgraph "JWT Claims"
+        JWT[tenant_id: UUID<br/>role: admin/manager/agent<br/>permissions: array]
+    end
+
+    TA_Users --> Auth
+    TB_Users --> Auth
+    TC_Users --> Auth
+
+    Auth --> JWT
+    JWT --> RLS
+
+    RLS --> DB
+
+    DB --> TA_Data[Tenant A Data<br/>WHERE tenant_id = A]
+    DB --> TB_Data[Tenant B Data<br/>WHERE tenant_id = B]
+    DB --> TC_Data[Tenant C Data<br/>WHERE tenant_id = C]
+
+    TA_Data -.->|Isolated| TA_Conv
+    TA_Data -.->|Isolated| TA_KB
+
+    TB_Data -.->|Isolated| TB_Conv
+    TB_Data -.->|Isolated| TB_KB
+
+    TC_Data -.->|Isolated| TC_Conv
+    TC_Data -.->|Isolated| TC_KB
+
+    subgraph "Platform Admin"
+        Admin[Platform Admin<br/>tenant_id = NULL]
+        Admin --> Monitoring[Cross-Tenant Monitoring]
+        Monitoring --> Analytics[Aggregated Analytics View]
+    end
+
+    Admin --> Auth
+    Analytics -.->|Read-Only| DB
+
+    style RLS fill:#FF6B6B
+    style JWT fill:#4ECDC4
+    style DB fill:#45B7D1
+            </div>
+        </div>
+
+        <div id="diagram5" class="diagram-section">
+            <h2>5. DevOps & Deployment Pipeline</h2>
+            <div class="mermaid">
+graph LR
+    subgraph "Development"
+        Dev[Developer] --> Git[Git Push]
+    end
+
+    subgraph "CI/CD - GitHub Actions"
+        Git --> Test[Run Tests]
+        Test --> TypeCheck[Type Check]
+        TypeCheck --> Build[Build]
+    end
+
+    subgraph "Deployment Targets"
+        Build --> Deploy1[Deploy Supabase]
+        Build --> Deploy2[Deploy Vercel]
+        Build --> Deploy3[Deploy n8n]
+
+        Deploy1 --> SB_Migrate[DB Migrations]
+        Deploy1 --> SB_Edge[Edge Functions]
+
+        Deploy2 --> Vercel[Next.js App]
+
+        Deploy3 --> ECS[AWS ECS Fargate]
+    end
+
+    subgraph "Infrastructure as Code"
+        Terraform[Terraform] --> IaC1[Supabase Project]
+        Terraform --> IaC2[Vercel Project]
+        Terraform --> IaC3[AWS Resources]
+    end
+
+    subgraph "Monitoring"
+        SB_Edge --> Metrics[Metrics Collector]
+        Vercel --> Logs[Application Logs]
+        ECS --> CloudWatch[CloudWatch]
+
+        Metrics --> Grafana[Grafana Dashboard]
+        Logs --> Grafana
+        CloudWatch --> Grafana
+    end
+
+    subgraph "Alerting"
+        Grafana --> Alerts{Threshold Exceeded?}
+        Alerts -->|Yes| Slack[Slack Notification]
+        Alerts -->|Yes| PagerDuty[PagerDuty Alert]
+    end
+
+    style Test fill:#90EE90
+    style Build fill:#87CEEB
+    style Grafana fill:#FF6B6B
+    style Alerts fill:#FFD700
+            </div>
+        </div>
+
+        <a href="#" class="back-to-top">↑</a>
+    </div>
+
+    <script>
+        // Smooth scroll for navigation
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    target.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start'
+                    });
+                }
+            });
+        });
+    </script>
+</body>
+</html>
+

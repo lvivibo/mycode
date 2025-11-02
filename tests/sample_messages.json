@@ -1,0 +1,216 @@
+{
+  "test_scenarios": [
+    {
+      "name": "Initial Inquiry",
+      "messages": [
+        {
+          "from": "+1234567890",
+          "sender_name": "Sarah Johnson",
+          "text": "Hi, I'm interested in swimming classes for my 6-year-old daughter."
+        }
+      ],
+      "expected_topics": ["class schedule", "age groups", "trial class"],
+      "expected_confidence": 0.85
+    },
+    {
+      "name": "Pricing Question",
+      "messages": [
+        {
+          "from": "+1234567890",
+          "sender_name": "Sarah Johnson",
+          "text": "How much does it cost?"
+        }
+      ],
+      "expected_topics": ["pricing", "packages", "trial fee"],
+      "expected_confidence": 0.90
+    },
+    {
+      "name": "Schedule Inquiry",
+      "messages": [
+        {
+          "from": "+1234567890",
+          "sender_name": "Sarah Johnson",
+          "text": "What are your class times?"
+        }
+      ],
+      "expected_topics": ["schedule", "class times", "age groups"],
+      "expected_confidence": 0.88
+    },
+    {
+      "name": "Booking Intent",
+      "messages": [
+        {
+          "from": "+1234567890",
+          "sender_name": "Sarah Johnson",
+          "text": "I want to book a trial class"
+        }
+      ],
+      "expected_topics": ["booking process", "trial class", "requirements"],
+      "expected_confidence": 0.92,
+      "conversion_expected": true
+    },
+    {
+      "name": "What to Bring",
+      "messages": [
+        {
+          "from": "+1234567890",
+          "sender_name": "Sarah Johnson",
+          "text": "What should my child bring to the first class?"
+        }
+      ],
+      "expected_topics": ["swimsuit", "towel", "goggles"],
+      "expected_confidence": 0.90
+    },
+    {
+      "name": "Weekend Classes",
+      "messages": [
+        {
+          "from": "+9876543210",
+          "sender_name": "Michael Chen",
+          "text": "Do you have classes on weekends?"
+        }
+      ],
+      "expected_topics": ["schedule", "weekend", "private lessons"],
+      "expected_confidence": 0.85
+    },
+    {
+      "name": "Family Discount",
+      "messages": [
+        {
+          "from": "+9876543210",
+          "sender_name": "Michael Chen",
+          "text": "Is there a family discount? I have 2 kids."
+        }
+      ],
+      "expected_topics": ["pricing", "family discount", "10% off"],
+      "expected_confidence": 0.88
+    },
+    {
+      "name": "Cancellation Policy",
+      "messages": [
+        {
+          "from": "+5555555555",
+          "sender_name": "Emily Davis",
+          "text": "What's your cancellation policy?"
+        }
+      ],
+      "expected_topics": ["cancellation", "refund", "24 hours"],
+      "expected_confidence": 0.90
+    },
+    {
+      "name": "Water Anxiety",
+      "messages": [
+        {
+          "from": "+5555555555",
+          "sender_name": "Emily Davis",
+          "text": "My son is 4 years old and afraid of water. Do you have special classes?"
+        }
+      ],
+      "expected_topics": ["age requirements", "toddler program", "water anxiety"],
+      "expected_confidence": 0.82
+    },
+    {
+      "name": "Refund Question",
+      "messages": [
+        {
+          "from": "+7777777777",
+          "sender_name": "David Lee",
+          "text": "Can I get a refund if we cancel?"
+        }
+      ],
+      "expected_topics": ["cancellation policy", "refund", "before 5th"],
+      "expected_confidence": 0.87
+    },
+    {
+      "name": "Multi-turn Conversation",
+      "messages": [
+        {
+          "from": "+8888888888",
+          "sender_name": "Lisa Wang",
+          "text": "Hi, I'm looking for swimming lessons"
+        },
+        {
+          "from": "+8888888888",
+          "sender_name": "Lisa Wang",
+          "text": "My daughter is 7 years old"
+        },
+        {
+          "from": "+8888888888",
+          "sender_name": "Lisa Wang",
+          "text": "What are your prices?"
+        },
+        {
+          "from": "+8888888888",
+          "sender_name": "Lisa Wang",
+          "text": "Sounds good! I'd like to book a trial"
+        }
+      ],
+      "expected_topics": ["beginner class", "pricing", "trial booking"],
+      "expected_confidence": 0.90,
+      "conversion_expected": true
+    },
+    {
+      "name": "Promotion Inquiry",
+      "messages": [
+        {
+          "from": "+9999999999",
+          "sender_name": "Robert Kim",
+          "text": "Do you have any promotions or discounts?"
+        }
+      ],
+      "expected_topics": ["summer special", "refer a friend", "early bird"],
+      "expected_confidence": 0.85
+    }
+  ],
+  "edge_cases": [
+    {
+      "name": "Ambiguous Question",
+      "messages": [
+        {
+          "from": "+1111111111",
+          "sender_name": "Test User",
+          "text": "Tell me more"
+        }
+      ],
+      "expected_confidence": 0.60,
+      "quality_check_pass": false
+    },
+    {
+      "name": "Out of Scope",
+      "messages": [
+        {
+          "from": "+2222222222",
+          "sender_name": "Test User",
+          "text": "What's the weather today?"
+        }
+      ],
+      "expected_confidence": 0.50,
+      "quality_check_pass": false
+    },
+    {
+      "name": "Very Short Message",
+      "messages": [
+        {
+          "from": "+3333333333",
+          "sender_name": "Test User",
+          "text": "Hi"
+        }
+      ],
+      "expected_confidence": 0.65,
+      "quality_check_pass": false
+    },
+    {
+      "name": "Multiple Questions",
+      "messages": [
+        {
+          "from": "+4444444444",
+          "sender_name": "Test User",
+          "text": "What are your hours? How much does it cost? Can I book a trial? What should I bring?"
+        }
+      ],
+      "expected_confidence": 0.75,
+      "quality_check_pass": true
+    }
+  ]
+}
+
